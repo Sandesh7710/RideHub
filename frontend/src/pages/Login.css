@@ -1,0 +1,143 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+
+:root{
+  --glass-bg: rgba(255,255,255,0.12);
+  --glass-border: rgba(255,255,255,0.18);
+  --input-bg: rgba(255,255,255,0.9);
+  --accent-start: #3b82f6;
+  --accent-end: #06b6d4;
+}
+
+/* Reset page-level spacing and ensure root fills viewport */
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.login-page{
+  position: fixed;
+  inset: 0; /* top:0; right:0; bottom:0; left:0; */
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999; /* sit above other layout containers */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #0f172a, #1e3a8a, #0d9488);
+  background-size: 300% 300%;
+  animation: gradientShift 12s ease infinite;
+  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  -webkit-font-smoothing:antialiased;
+}
+
+.glass-card{
+  width: 360px;
+  max-width: 92%;
+  padding: 34px 28px;
+  border-radius: 20px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+  text-align: center;
+}
+
+.fade-in{ animation: fadeIn 1.2s ease both; }
+
+.logo{
+  width:70px;
+  margin-bottom:10px;
+  animation: spin 6s linear infinite;
+}
+
+.title{
+  font-size: 28px;
+  font-weight: 700;
+  color: white;
+  margin: 0 0 6px 0;
+}
+
+.subtitle{
+  color: #e2e8f0;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.login-form{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+.input{
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: none;
+  font-size: 15px;
+  outline: none;
+  background: var(--input-bg);
+  transition: box-shadow .18s, transform .12s;
+}
+.input:focus{
+  box-shadow: 0 6px 20px rgba(14,165,233,0.14);
+  transform: translateY(-1px);
+}
+
+.btn{
+  padding: 12px;
+  background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+  color: white;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 600;
+  transition: transform .12s, box-shadow .12s, opacity .12s;
+}
+.btn:hover{ transform: translateY(-2px); box-shadow: 0 8px 24px rgba(59,130,246,0.18); }
+.btn:active{ transform: translateY(0); opacity: .95; }
+
+.message{ margin-top: 18px; font-weight: 600; }
+.message.success{ color: #7ee787; }
+.message.error{ color: #ffd166; }
+
+@media (max-width:420px){
+  .glass-card{ padding: 26px 18px; border-radius:14px; }
+  .title{ font-size:22px }
+  .logo{ width:60px }
+}
+
+/* keyframes are defined in index.css but safe to redeclare fallback here */
+@keyframes fadeIn{ from{ opacity:0; transform:translateY(20px);} to{ opacity:1; transform:none; } }
+@keyframes gradientShift{ 0%{ background-position:0 50%; } 50%{ background-position:100% 50%; } 100%{ background-position:0 50%; } }
+@keyframes spin{ 0%{ transform:rotate(0deg);} 100%{ transform:rotate(360deg);} }
+
+/* Two-column layout for Login page */
+.login-container { 
+  width: 100%; 
+  height: 100%; 
+  display: flex; 
+  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.login-left { display: flex !important; width: 50%; position: relative; overflow: hidden; }
+.login-left > div:first-child { position: absolute; inset: 0; }
+.login-left img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.login-left .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.18); }
+.login-left .panel-content { position: relative; z-index: 10; display:flex; flex-direction:column; justify-content:space-between; padding: 3rem; color: white; height: 100%; }
+.login-left .panel-content h1{ font-size: 3.75rem; font-weight: 800; line-height: 1.05; margin:0 0 0.5rem 0; }
+.login-left .panel-content p{ color: rgba(255,255,255,0.92); font-size: 1.25rem; }
+
+.login-right { flex: 1; display:flex; align-items:center; justify-content:center; background-color: #f9fafb; padding: 2rem; }
+.login-right .form-wrapper{ width:100%; }
+
+.login-right { width: 50%; }
+
+@media (max-width: 600px) {
+  .login-container{ align-items: flex-start; flex-direction: column; }
+  .login-left, .login-right { width: 100%; }
+  .login-left { height: 40vh; }
+}
