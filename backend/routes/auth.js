@@ -12,7 +12,6 @@ const sign = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' 
 
 /* ════════════════════════════════════════════════════
    POST /api/auth/send-register-otp
-   Step 1 of registration — sends OTP before account creation
 ════════════════════════════════════════════════════ */
 router.post('/send-register-otp', async (req, res) => {
   try {
@@ -58,7 +57,6 @@ router.post('/send-register-otp', async (req, res) => {
 
 /* ════════════════════════════════════════════════════
    POST /api/auth/register
-   Step 2 of registration — requires OTP verification
 ════════════════════════════════════════════════════ */
 router.post('/register', async (req, res) => {
   try {
@@ -148,7 +146,7 @@ router.patch('/me', auth, async (req, res) => {
 
 /* ════════════════════════════════════════════════════
    POST /api/auth/license
-   User submits driving license (auto-verified on submission)
+   User submits driving license — admin must verify it
 ════════════════════════════════════════════════════ */
 router.post('/license', auth, async (req, res) => {
   try {
@@ -170,12 +168,30 @@ router.post('/license', auth, async (req, res) => {
           'license.number':      licenseNumber.trim(),
           'license.image':       licenseImage,
           'license.expiry':      new Date(licenseExpiry),
-          'license.verified':    true,
+          'license.verified':    false,          // ← requires admin approval
           'license.submittedAt': new Date(),
+          'license.adminNote':   '',             // clear any previous rejection note
+          'license.reviewedAt':  null,
+          'license.reviewedBy':  null,
+          'license.status':      'pending',      // pending | approved | rejected
         },
       },
       { new: true }
     ).select('-password');
+
+    // Notify all admins
+    const admins = await User.find({ role: 'admin' }).select('_id');
+    const Notification = require('../models/Notification');
+    await Promise.all(admins.map(a =>
+      Notification.create({
+        user:    a._id,
+        title:   '🪪 New License Submitted',
+        message: `${user.name} submitted a driving license for verification.`,
+        type:    'general',
+        link:    'licenses',
+        meta:    { userId: user._id },
+      })
+    ));
 
     res.json({ success: true, data: user });
   } catch (err) {
@@ -217,18 +233,9 @@ router.post('/make-admin', async (req, res) => {
 });
 
 /* ════════════════════════════════════════════════════════════════
-
    OTP PASSWORD RESET  (3-step flow)
-
-   Step 1 → POST /api/auth/forgot-password   (request OTP)
-   Step 2 → POST /api/auth/verify-otp        (validate OTP → get resetToken)
-   Step 3 → POST /api/auth/reset-password    (set new password)
-
 ════════════════════════════════════════════════════════════════ */
 
-/* ────────────────────────────────────────────────────
-   POST /api/auth/forgot-password
-──────────────────────────────────────────────────── */
 router.post('/forgot-password', async (req, res) => {
   try {
     const { email } = req.body;
@@ -275,9 +282,6 @@ router.post('/forgot-password', async (req, res) => {
   }
 });
 
-/* ────────────────────────────────────────────────────
-   POST /api/auth/verify-otp
-──────────────────────────────────────────────────── */
 router.post('/verify-otp', async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -326,9 +330,6 @@ router.post('/verify-otp', async (req, res) => {
   }
 });
 
-/* ────────────────────────────────────────────────────
-   POST /api/auth/reset-password
-──────────────────────────────────────────────────── */
 router.post('/reset-password', async (req, res) => {
   try {
     const { email, resetToken, newPassword } = req.body;

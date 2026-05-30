@@ -3,6 +3,7 @@ const User      = require('../models/User');
 const Booking   = require('../models/Booking');
 const Payment   = require('../models/Payment');
 const Vehicle   = require('../models/Vehicle');
+const Notification = require('../models/Notification');
 const auth      = require('../middleware/auth');
 const adminOnly = require('../middleware/adminOnly');
 const router    = express.Router();
@@ -21,6 +22,11 @@ router.get('/stats', async (req, res) => {
     const revenue = paidPayments.reduce((s, p) => s + (p.amount || 0), 0);
     const pendingApprovals = await Booking.countDocuments({ status: 'pending' });
     const pendingRentalDecisions = await Payment.countDocuments({ status: 'paid', rentalApproval: 'pending' });
+    const pendingLicenses = await User.countDocuments({
+      'license.number': { $exists: true, $ne: '' },
+      'license.verified': false,
+      'license.status': 'pending',
+    });
 
     res.json({
       success: true,
@@ -31,6 +37,7 @@ router.get('/stats', async (req, res) => {
         revenue,
         pendingApprovals,
         pendingRentalDecisions,
+        pendingLicenses,
       },
     });
   } catch (err) {
@@ -93,6 +100,80 @@ router.get('/payments', async (req, res) => {
     res.json({ success: true, data: payments });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/* ══════════════════════════════════════════════════════
+   LICENSE MANAGEMENT
+══════════════════════════════════════════════════════ */
+
+/* ── GET /api/admin/licenses?status=pending|verified|rejected|all ── */
+router.get('/licenses', async (req, res) => {
+  try {
+    const { status = 'all' } = req.query;
+
+    const query = {
+      role: 'user',
+      'license.number': { $exists: true, $ne: '' },
+    };
+
+    if (status === 'pending')  {
+      query['license.verified'] = false;
+      query['license.status']   = 'pending';
+    }
+    if (status === 'verified') query['license.verified'] = true;
+    if (status === 'rejected') {
+      query['license.verified'] = false;
+      query['license.status']   = 'rejected';
+    }
+
+    const users = await User.find(query)
+      .select('name email phone license createdAt')
+      .sort({ 'license.submittedAt': -1 });
+
+    res.json({ success: true, data: users });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/* ── PATCH /api/admin/licenses/:userId  — approve or reject ── */
+router.patch('/licenses/:userId', async (req, res) => {
+  try {
+    const { decision, adminNote = '' } = req.body;
+    if (!['approved', 'rejected'].includes(decision))
+      return res.status(400).json({ success: false, error: "decision must be 'approved' or 'rejected'" });
+
+    const user = await User.findById(req.params.userId);
+    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
+    if (!user.license?.number)
+      return res.status(400).json({ success: false, error: 'User has no license submitted' });
+
+    // Update license fields
+    user.license.verified   = decision === 'approved';
+    user.license.status     = decision === 'approved' ? 'approved' : 'rejected';
+    user.license.adminNote  = adminNote;
+    user.license.reviewedAt = new Date();
+    user.license.reviewedBy = req.user._id;
+    await user.save();
+
+    // Notify the user
+    await Notification.create({
+      user:    user._id,
+      title:   decision === 'approved' ? '✅ License Verified!' : '❌ License Rejected',
+      message: decision === 'approved'
+        ? 'Your driving license has been verified by an admin. You can now book vehicles on RideHub!'
+        : `Your driving license was rejected.${adminNote ? ' Reason: ' + adminNote : ''} Please re-submit with a valid license.`,
+      type:    'general',
+      link:    'profile',
+      meta:    { licenseStatus: decision },
+    });
+
+    const safeUser = user.toObject();
+    delete safeUser.password;
+    res.json({ success: true, data: safeUser });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
   }
 });
 

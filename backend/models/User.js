@@ -9,13 +9,18 @@ const userSchema = new mongoose.Schema({
   address:  { type: String, default: '' },
   role:     { type: String, enum: ['user', 'admin'], default: 'user' },
 
-  // Driving license — required to make bookings
+  // Driving license — must be verified by admin before user can book
   license: {
     number:      { type: String, default: '' },
     image:       { type: String, default: '' },   // base64 data URL
     expiry:      { type: Date },
     verified:    { type: Boolean, default: false },
     submittedAt: { type: Date },
+    // Admin review fields
+    status:      { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    adminNote:   { type: String, default: '' },   // reason for rejection etc.
+    reviewedAt:  { type: Date },
+    reviewedBy:  { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
 }, { timestamps: true });
 

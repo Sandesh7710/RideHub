@@ -47,16 +47,34 @@ router.post('/', auth, async (req, res) => {
     if (!vehicleId || !startDate || !endDate)
       return res.status(400).json({ success: false, error: 'vehicleId, startDate and endDate required' });
 
-    /* ── LICENSE CHECK: user must have a valid driving license ── */
+    /* ── LICENSE CHECK ── */
     const bookingUser = await User.findById(req.user._id).select('license role');
     if (bookingUser.role !== 'admin') {
+      // Must have submitted a license
       if (!bookingUser.license || !bookingUser.license.number) {
         return res.status(403).json({
           success: false,
-          error:   'You must upload a driving license before booking a vehicle',
+          error:   'You must upload a driving license before booking a vehicle.',
           code:    'LICENSE_REQUIRED',
         });
       }
+      // License must be verified by admin (not just submitted)
+      if (!bookingUser.license.verified) {
+        const licStatus = bookingUser.license.status || 'pending';
+        if (licStatus === 'rejected') {
+          return res.status(403).json({
+            success: false,
+            error:   `Your driving license was rejected by admin.${bookingUser.license.adminNote ? ' Reason: ' + bookingUser.license.adminNote : ''} Please re-submit a valid license.`,
+            code:    'LICENSE_REJECTED',
+          });
+        }
+        return res.status(403).json({
+          success: false,
+          error:   'Your driving license is pending admin verification. You can book once it is approved.',
+          code:    'LICENSE_PENDING',
+        });
+      }
+      // License must not be expired
       if (bookingUser.license.expiry && new Date(bookingUser.license.expiry) <= new Date()) {
         return res.status(403).json({
           success: false,
